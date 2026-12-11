@@ -60,7 +60,7 @@ BOOL CSyoboiCalUtil::Base64Enc(LPCSTR src, DWORD srcSize, LPWSTR dest, DWORD* de
 		return FALSE;
 	}
 	DWORD dwDst = 0;
-	if( CryptBinaryToStringW( (BYTE*)src, srcSize, CRYPT_STRING_BASE64, nullptr, &dwDst ) == FALSE ){
+	if( CryptBinaryToStringW( (BYTE*)src, srcSize, CRYPT_STRING_BASE64 | CRYPT_STRING_NOCRLF, nullptr, &dwDst ) == FALSE ){
 		return FALSE;
 	}
 	if( *destSize < dwDst+1 ){
@@ -68,7 +68,7 @@ BOOL CSyoboiCalUtil::Base64Enc(LPCSTR src, DWORD srcSize, LPWSTR dest, DWORD* de
 		return FALSE;
 	}
 	if( dest != nullptr ){
-		if( CryptBinaryToStringW( (BYTE*)src, srcSize, CRYPT_STRING_BASE64, dest, destSize ) ){
+		if( CryptBinaryToStringW( (BYTE*)src, srcSize, CRYPT_STRING_BASE64 | CRYPT_STRING_NOCRLF, dest, destSize ) ){
 		}
 	}
 	return TRUE;
@@ -129,8 +129,8 @@ BOOL CSyoboiCalUtil::SendReserve(const vector<RESERVE_DATA>* reserveList, const 
 	vector<WCHAR> base64(destSize + 1, L'\0');
 	Base64Enc(authA.c_str(), (DWORD)authA.size(), &base64.front(), &destSize);
 	//無駄なCRLFが混じることがあるため
-	std::replace(base64.begin(), base64.end(), L'\r', L'\0');
-	std::replace(base64.begin(), base64.end(), L'\n', L'\0');
+	base64.erase(std::remove_if(base64.begin(), base64.end(), [](WCHAR c) { return c == L'\r' || c == L'\n'; }), base64.end());
+	base64.push_back(L'\0');
 
 	wstring authHead;
 	Format(authHead, L"Authorization: Basic %ls\r\nContent-type: application/x-www-form-urlencoded\r\n", &base64.front());
@@ -163,6 +163,7 @@ BOOL CSyoboiCalUtil::SendReserve(const vector<RESERVE_DATA>* reserveList, const 
 		//サロゲートペアを送ると500エラーが返るため
 		param.erase(std::remove_if(param.begin(), param.end(), [](WCHAR a) { return 0xD800 <= a && a <= 0xDFFF; }), param.end());
 		dataParam+=param;
+		dataCount++;
 	}
 
 	if(dataParam.size() == 0 ){

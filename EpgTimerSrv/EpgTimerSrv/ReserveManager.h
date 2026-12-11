@@ -7,6 +7,7 @@
 #include "NotifyManager.h"
 #include "TunerBankCtrl.h"
 #include "BatManager.h"
+#include <atomic>
 
 //予約を管理しチューナに割り当てる
 //必ずオブジェクト生成→Initialize()→…→Finalize()→破棄の順番で利用しなければならない
@@ -204,7 +205,7 @@ private:
 	DWORD epgCapTimeSyncQuality;
 	int epgCapBasicOnlyFlags;
 	int shutdownModePending;
-	bool reserveModified;
+	std::atomic_bool reserveModified;
 	//メモリ上の内容をファイルに保存できていない
 	bool reserveTextUnsaved;
 	bool recInfoTextUnsaved;

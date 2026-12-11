@@ -117,7 +117,7 @@ void COneServiceUtil::AddTSBuff(
 	)
 {
 	this->buff.clear();
-	for( DWORD i = 0; i < size; i += 188 ){
+	for( DWORD i = 0; i + 188 <= size; i += 188 ){
 		CTSPacketUtil packet;
 		if( packet.Set188TS(data + i, 188) ){
 			this->serviceFilter.FilterPacket(this->buff, data + i, packet);

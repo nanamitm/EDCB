@@ -47,6 +47,7 @@ namespace EpgTimer.EpgView
             toolTipTimer.Tick += new EventHandler(toolTipTimer_Tick);
             toolTipOffTimer = new DispatcherTimer(DispatcherPriority.Normal);
             toolTipOffTimer.Tick += new EventHandler(toolTipOffTimer_Tick);
+            Unloaded += (s, e) => scrollViewer_MouseLeave(null, null);
         }
 
         void toolTip_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
@@ -256,6 +257,7 @@ namespace EpgTimer.EpgView
 
         public void ClearInfo()
         {
+            scrollViewer_MouseLeave(null, null);
             toolTipTimer.Stop();
             toolTip.IsOpen = false;
             lastPopupInfo = null;

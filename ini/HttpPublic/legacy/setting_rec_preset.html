@@ -23,13 +23,14 @@ if post then
   presetID=GetVarInt(post,'presetID') or 0
   preset=nil
   itemList=edcb.EnumRecPresetInfo()
-  found=BinarySearch(itemList,{id=presetID},CompareFields('id'))
+  foundIndex=BinarySearchBound(itemList,{id=presetID},CompareFields('id'))
+  found=foundIndex<=#itemList and itemList[foundIndex].id==presetID and itemList[foundIndex] or nil
   if found then
       if mg.get_var(post,'del') then
         --デフォルトは削除できない
         if presetID~=0 then
           presetID=nil
-          table.remove(itemList,i)
+          table.remove(itemList,foundIndex)
           ct:Append('<div id="result">削除しました</div>\n')
         end
       elseif mg.get_var(post,'addchg') then

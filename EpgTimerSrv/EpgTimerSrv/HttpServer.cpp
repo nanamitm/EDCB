@@ -264,7 +264,7 @@ bool CHttpServer::StopServer(bool checkOnly)
 
 CHttpServer::SERVER_OPTIONS CHttpServer::LoadServerOptions(LPCWSTR iniPath)
 {
-	SERVER_OPTIONS op;
+	SERVER_OPTIONS op = {};
 	int enableHttpSrv = GetPrivateProfileInt(L"SET", L"EnableHttpSrv", 0, iniPath);
 	if( enableHttpSrv != 0 ){
 		op.rootPath = GetPrivateProfileToString(L"SET", L"HttpPublicFolder", L"", iniPath);

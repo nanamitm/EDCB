@@ -203,7 +203,18 @@ DWORD SendPipe(const wstring& pipeName, DWORD timeOut, const CCmdStream& cmd, CC
 #ifdef _WIN32
 	if( WriteFile(pipe, cmd.GetStream(), cmd.GetStreamSize(), &n, nullptr) == FALSE ){
 #else
-	if( send(sock, cmd.GetStream(), cmd.GetStreamSize(), 0) != (int)cmd.GetStreamSize() ){
+	DWORD sent = 0;
+	while( sent < cmd.GetStreamSize() ){
+		int m = (int)send(sock, cmd.GetStream() + sent, cmd.GetStreamSize() - sent, 0);
+		if( m < 0 && errno == EINTR ){
+			continue;
+		}
+		if( m <= 0 ){
+			break;
+		}
+		sent += m;
+	}
+	if( sent != cmd.GetStreamSize() ){
 #endif
 		closeFile();
 		return CMD_ERR;
@@ -237,6 +248,19 @@ DWORD SendPipe(const wstring& pipeName, DWORD timeOut, const CCmdStream& cmd, CC
 }
 
 #if !defined(SEND_CTRL_CMD_NO_TCP) && defined(_WIN32)
+
+int SendAll(SOCKET sock, const char* buf, int len, int flags)
+{
+	int n = 0;
+	while( n < len ){
+		int ret = (int)send(sock, buf + n, len - n, flags);
+		if( ret <= 0 ){
+			return ret;
+		}
+		n += ret;
+	}
+	return n;
+}
 
 int RecvAll(SOCKET sock, char* buf, int len, int flags)
 {
@@ -296,7 +320,7 @@ DWORD SendTCP(const wstring& ip, DWORD port, DWORD timeOut, const CCmdStream& cm
 	}
 
 	//送信
-	if( send(sock, (const char*)cmd.GetStream(), cmd.GetStreamSize(), 0) != (int)cmd.GetStreamSize() ){
+	if( SendAll(sock, (const char*)cmd.GetStream(), (int)cmd.GetStreamSize(), 0) != (int)cmd.GetStreamSize() ){
 		closesocket(sock);
 		return CMD_ERR;
 	}

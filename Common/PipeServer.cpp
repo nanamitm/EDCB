@@ -282,15 +282,50 @@ void CPipeServer::ServerThread(CPipeServer* pSys)
 			break;
 		}else if( dwRes == WAIT_OBJECT_0 + 1 || dwRes == WAIT_OBJECT_0 + 2 ){
 			//コマンド受信
-			ols[olIndexes[dwRes - WAIT_OBJECT_0 - 1]].hEvent = nullptr;
-			HANDLE hPipe = pSys->hPipes[olIndexes[dwRes - WAIT_OBJECT_0 - 1]];
+			int pipeIndex = olIndexes[dwRes - WAIT_OBJECT_0 - 1];
+			ols[pipeIndex].hEvent = nullptr;
+			HANDLE hPipe = pSys->hPipes[pipeIndex];
+			HANDLE hEventOl = pSys->hEventOls[pipeIndex];
+			auto readPipeAll = [hPipe, hEventOl](BYTE* buf, DWORD len) -> bool {
+				DWORD n = 0;
+				while( n < len ){
+					OVERLAPPED ol = {};
+					ol.hEvent = hEventOl;
+					DWORD m = 0;
+					if( ReadFile(hPipe, buf + n, len - n, &m, &ol) == FALSE ){
+						if( GetLastError() != ERROR_IO_PENDING || GetOverlappedResult(hPipe, &ol, &m, TRUE) == FALSE ){
+							return false;
+						}
+					}
+					if( m == 0 ){
+						return false;
+					}
+					n += m;
+				}
+				return true;
+			};
+			auto writePipeAll = [hPipe, hEventOl](const BYTE* buf, DWORD len) -> bool {
+				DWORD n = 0;
+				while( n < len ){
+					OVERLAPPED ol = {};
+					ol.hEvent = hEventOl;
+					DWORD m = 0;
+					if( WriteFile(hPipe, buf + n, len - n, &m, &ol) == FALSE ){
+						if( GetLastError() != ERROR_IO_PENDING || GetOverlappedResult(hPipe, &ol, &m, TRUE) == FALSE ){
+							return false;
+						}
+					}
+					if( m == 0 ){
+						return false;
+					}
+					n += m;
+				}
+				return true;
+			};
 
 			for(;;){
-				DWORD dwWrite = 0;
 				BYTE head[8];
-				DWORD n = 0;
-				for( DWORD m; n < sizeof(head) && ReadFile(hPipe, head + n, sizeof(head) - n, &m, nullptr); n += m );
-				if( n != sizeof(head) ){
+				if( readPipeAll(head, sizeof(head)) == false ){
 					break;
 				}
 				CCmdStream cmd(head[0] | head[1] << 8 | head[2] << 16 | (DWORD)head[3] << 24);
@@ -300,15 +335,13 @@ void CPipeServer::ServerThread(CPipeServer* pSys)
 					break;
 				}
 				cmd.Resize(dataSize);
-				n = 0;
-				for( DWORD m; n < cmd.GetDataSize() && ReadFile(hPipe, cmd.GetData() + n, cmd.GetDataSize() - n, &m, nullptr); n += m );
-				if( n != cmd.GetDataSize() ){
+				if( readPipeAll(cmd.GetData(), cmd.GetDataSize()) == false ){
 					break;
 				}
 
 				CCmdStream res;
 				pSys->cmdProc(cmd, res);
-				if( WriteFile(hPipe, res.GetStream(), res.GetStreamSize(), &dwWrite, nullptr) == FALSE ){
+				if( writePipeAll(res.GetStream(), res.GetStreamSize()) == false ){
 					break;
 				}
 				FlushFileBuffers(hPipe);
@@ -364,7 +397,18 @@ void CPipeServer::ServerThread(CPipeServer* pSys)
 
 					CCmdStream res;
 					pSys->cmdProc(cmd, res);
-					if( send(sock, res.GetStream(), res.GetStreamSize(), 0) != (int)res.GetStreamSize() ){
+					DWORD sent = 0;
+					while( sent < res.GetStreamSize() ){
+						int m = (int)send(sock, res.GetStream() + sent, res.GetStreamSize() - sent, 0);
+						if( m < 0 && errno == EINTR ){
+							continue;
+						}
+						if( m <= 0 ){
+							break;
+						}
+						sent += m;
+					}
+					if( sent != res.GetStreamSize() ){
 						break;
 					}
 #ifdef EDCB_REPLY_TO_OLD_CTRL_CMD

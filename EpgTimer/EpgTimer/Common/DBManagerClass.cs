@@ -304,10 +304,25 @@ namespace EpgTimer
                     {
                         foreach (FileData data in dataList)
                         {
-                            var decoder = new PngBitmapDecoder(new System.IO.MemoryStream(data.Data),
-                                                               BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.Default);
-                            bitmapList.Add(decoder.Frames[0]);
-                            bitmapList.Last().Freeze();
+                            BitmapSource frame = null;
+                            if (data.Data != null && data.Data.Length > 0)
+                            {
+                                try
+                                {
+                                    using (var stream = new System.IO.MemoryStream(data.Data))
+                                    {
+                                        var decoder = new PngBitmapDecoder(stream,
+                                                                           BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+                                        if (decoder.Frames.Count > 0)
+                                        {
+                                            frame = decoder.Frames[0];
+                                            frame.Freeze();
+                                        }
+                                    }
+                                }
+                                catch { }
+                            }
+                            bitmapList.Add(frame);
                         }
                     }
                 }
@@ -321,7 +336,7 @@ namespace EpgTimer
                         logoNames.TryGetValue(onidLogoID, out name))
                     {
                         int i = copyNameList.IndexOf(name);
-                        if (0 <= i && i < bitmapList.Count())
+                        if (0 <= i && i < bitmapList.Count() && bitmapList[i] != null)
                         {
                             ch.Logo = bitmapList[i];
                             changed = true;

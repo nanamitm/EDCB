@@ -1751,7 +1751,7 @@ const runTranscodeScript=()=>{
           fetch("grabber.lua"+vid.initSrc.match(/\?fname=[^&]*/)[0]+"&ofssec="+Math.floor(n/100*srcDuration)).then(response=>{
             if(response.ok)return response.arrayBuffer();
           }).then(arrayBuffer=>{
-            if(mouseX!=null||vseek.classList.contains("active")){
+            if(arrayBuffer&&(mouseX!=null||vseek.classList.contains("active"))){
               const buffer=vid.getGrabberInputBuffer(arrayBuffer.byteLength);
               buffer.set(new Uint8Array(arrayBuffer));
               const frame=vid.grabFirstFrame(arrayBuffer.byteLength);
@@ -1917,6 +1917,7 @@ const runHlsScript=()=>{
         }catch(e){
           console.warn("aribb24OptionJson:",e);
         }
+        if(!aribb24Option||typeof aribb24Option!=="object")aribb24Option={};
         aribb24Option.enableAutoInBandMetadataTextTrackDetection=!vid.e.dataset.alwaysUseHls||!Hls.isSupported();
         try{
           cap=cbCaption.dataset.aribb24UseSvg?new aribb24js.SVGRenderer(aribb24Option):new aribb24js.CanvasRenderer(aribb24Option);

@@ -963,10 +963,10 @@ namespace EpgTimer
                                 }
                                 viewItem.Width = setViewInfo.EpgSetting.ServiceWidth / mergeNum;
 
-                                reserveList.Add(viewItem);
                                 DateTime chkTime = new DateTime(startTime.Year, startTime.Month, startTime.Day, startTime.Hour, 0, 0);
                                 if (timeList.ContainsKey(chkTime) == true)
                                 {
+                                    reserveList.Add(viewItem);
                                     bool modified = false;
                                     if (setViewInfo.EpgSetting.MinimumHeight > 0 && viewItem.ReserveInfo.EventID != 0xFFFF)
                                     {

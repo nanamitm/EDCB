@@ -150,7 +150,12 @@ bool TestAcl(struct sockaddr* addr, wstring acl)
 			return false;
 		}
 		wstring m;
-		int mm = Separate(val, L"/", val, m) ? (int)wcstol(m.c_str(), nullptr, 10) : addr->sa_family == AF_INET6 ? 128 : 32;
+		int mm = addr->sa_family == AF_INET6 ? 128 : 32;
+		if( Separate(val, L"/", val, m) ){
+			wchar_t* endp = nullptr;
+			long parsed = (!m.empty() && L'0' <= m[0] && m[0] <= L'9') ? wcstol(m.c_str(), &endp, 10) : -1;
+			mm = (endp && *endp == L'\0' && parsed >= 0 && parsed <= 128) ? (int)parsed : -1;
+		}
 		if( val.empty() || mm < 0 || mm > (addr->sa_family == AF_INET6 ? 128 : 32) ){
 			//書式エラー
 			return false;
@@ -189,6 +194,26 @@ bool TestAcl(struct sockaddr* addr, wstring acl)
 			return ret;
 		}
 	}
+}
+
+int SendAll(SOCKET sock, const char* buf, int len, int flags)
+{
+	int n = 0;
+	while( n < len ){
+		int ret = (int)send(sock, buf + n, len - n, flags);
+		if( ret < 0 ){
+#ifndef _WIN32
+			if( errno == EINTR ){
+				continue;
+			}
+#endif
+			return ret;
+		}else if( ret == 0 ){
+			break;
+		}
+		n += ret;
+	}
+	return n;
 }
 
 int RecvAll(SOCKET sock, char* buf, int len, int flags)
@@ -297,7 +322,7 @@ void CTCPServer::ServerThread(CTCPServer* pSys)
 			break;
 		}
 		for( size_t i = 0; i < waitList.size(); ){
-			if( pfdList[2 + i].revents & POLLIN ){
+			if( pfdList[2 + i].revents & (POLLIN | POLLERR | POLLHUP | POLLNVAL) ){
 				//閉じる
 				close(waitList[i].sock);
 				waitList.erase(waitList.begin() + i);
@@ -323,7 +348,7 @@ void CTCPServer::ServerThread(CTCPServer* pSys)
 				}else{
 					//ブロッキングモードに変更
 					SetBlockingMode(waitList[i].sock);
-					send(waitList[i].sock, (const char*)res.GetStream(), res.GetStreamSize(), 0);
+					SendAll(waitList[i].sock, (const char*)res.GetStream(), (int)res.GetStreamSize(), 0);
 					SetNonBlockingMode(waitList[i]);
 				}
 				shutdown(waitList[i].sock, 2); //SD_BOTH
@@ -448,7 +473,7 @@ void CTCPServer::ServerThread(CTCPServer* pSys)
 						sock = INVALID_SOCKET;
 						break;
 					}
-					if( send(sock, (const char*)res.GetStream(), res.GetStreamSize(), 0) != (int)res.GetStreamSize() ){
+					if( SendAll(sock, (const char*)res.GetStream(), (int)res.GetStreamSize(), 0) != (int)res.GetStreamSize() ){
 						break;
 					}
 #ifdef EDCB_REPLY_TO_OLD_CTRL_CMD
@@ -493,7 +518,7 @@ void CTCPServer::ResponseThread(RESPONSE_THREAD_INFO* info)
 	if( info->sys->m_responseThreadProc ){
 		info->sys->m_responseThreadProc(info->cmd, res, RESPONSE_THREAD_INIT, param);
 	}
-	if( send(info->sock, (const char*)res.GetStream(), res.GetStreamSize(), 0) != (int)res.GetStreamSize() ){
+	if( SendAll(info->sock, (const char*)res.GetStream(), (int)res.GetStreamSize(), 0) != (int)res.GetStreamSize() ){
 		if( res.GetParam() == CMD_SUCCESS ){
 			info->sys->m_responseThreadProc(info->cmd, res, RESPONSE_THREAD_FIN, param);
 		}
@@ -505,7 +530,7 @@ void CTCPServer::ResponseThread(RESPONSE_THREAD_INFO* info)
 			res.Resize(0);
 			info->sys->m_responseThreadProc(info->cmd, res, RESPONSE_THREAD_PROC, param);
 			if( info->sys->m_stopFlag == false && res.GetDataSize() != 0 ){
-				if( send(info->sock, (const char*)res.GetData(), res.GetDataSize(), 0) != (int)res.GetDataSize() ){
+				if( SendAll(info->sock, (const char*)res.GetData(), (int)res.GetDataSize(), 0) != (int)res.GetDataSize() ){
 					break;
 				}
 				tick = GetU32Tick();

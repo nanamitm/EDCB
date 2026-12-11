@@ -1708,7 +1708,11 @@ void CEpgDataCap_BonDlg::CtrlCmdCallbackInvoked()
 			if( cmd.ReadVALUE(&val) ){
 				if( val.useSID ){
 					int index = ReloadServiceList(val.ONID, val.TSID, val.SID);
-					if( index >= 0 && SelectService(this->serviceList[index]) ){
+					if( index >= 0 &&
+					    this->serviceList[index].originalNetworkID == val.ONID &&
+					    this->serviceList[index].transportStreamID == val.TSID &&
+					    this->serviceList[index].serviceID == val.SID &&
+					    SelectService(this->serviceList[index]) ){
 						ChgIconStatus();
 						res.SetParam(CMD_SUCCESS);
 					}

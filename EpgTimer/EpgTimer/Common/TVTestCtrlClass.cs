@@ -294,64 +294,91 @@ namespace EpgTimer
         private static Process FindTVTestProcess(string type)
         {
             Process[] processes = Process.GetProcesses();
-            foreach (Process p in processes)
+            Process found = null;
+            try
             {
-                // 原作と異なりプロセス名ではなく接続待機用イベントの有無で判断するので注意
-                var cmdTvTest = new CtrlCmdUtil();
-                cmdTvTest.SetPipeSetting("Global\\" + type + "_Ctrl_BonConnect_" + p.Id, type + "_Ctrl_BonPipe_" + p.Id);
-                if (cmdTvTest.PipeExists())
+                foreach (Process p in processes)
                 {
-                    if (type == "View")
+                    // 原作と異なりプロセス名ではなく接続待機用イベントの有無で判断するので注意
+                    var cmdTvTest = new CtrlCmdUtil();
+                    cmdTvTest.SetPipeSetting("Global\\" + type + "_Ctrl_BonConnect_" + p.Id, type + "_Ctrl_BonPipe_" + p.Id);
+                    if (cmdTvTest.PipeExists())
                     {
-                        // TVTestではなさそうなViewアプリは除外する(※EpgDataCap_BonもViewアプリ)
-                        string processName;
-                        try
+                        if (type == "View")
                         {
-                            processName = p.ProcessName;
+                            // TVTestではなさそうなViewアプリは除外する(※EpgDataCap_BonもViewアプリ)
+                            string processName;
+                            try
+                            {
+                                processName = p.ProcessName;
+                            }
+                            catch (InvalidOperationException)
+                            {
+                                // 列挙後に終了したプロセス
+                                continue;
+                            }
+                            if (processName.Equals(System.IO.Path.GetFileNameWithoutExtension(Settings.Instance.TvTestExe),
+                                                   StringComparison.OrdinalIgnoreCase) == false)
+                            {
+                                continue;
+                            }
+                            // 識別用IDが設定されたViewアプリは除外する
+                            cmdTvTest.SetConnectTimeOut(1000);
+                            int id = -1;
+                            if (cmdTvTest.SendViewGetID(ref id) != ErrCode.CMD_SUCCESS || id >= 0)
+                            {
+                                continue;
+                            }
                         }
-                        catch (InvalidOperationException)
-                        {
-                            // 列挙後に終了したプロセス
-                            continue;
-                        }
-                        if (processName.Equals(System.IO.Path.GetFileNameWithoutExtension(Settings.Instance.TvTestExe),
-                                               StringComparison.OrdinalIgnoreCase) == false)
-                        {
-                            continue;
-                        }
-                        // 識別用IDが設定されたViewアプリは除外する
-                        cmdTvTest.SetConnectTimeOut(1000);
-                        int id = -1;
-                        if (cmdTvTest.SendViewGetID(ref id) != ErrCode.CMD_SUCCESS || id >= 0)
-                        {
-                            continue;
-                        }
+                        found = p;
+                        return p;
                     }
-                    foreach (Process pp in processes.Where(pp => pp != p)) { pp.Dispose(); }
-                    return p;
+                }
+                return null;
+            }
+            finally
+            {
+                foreach (Process pp in processes)
+                {
+                    if (pp != found) { pp.Dispose(); }
                 }
             }
-            foreach (Process p in processes) { p.Dispose(); }
-            return null;
         }
 
         public void CloseTVTest()
         {
             if (process != null)
             {
-                if (process.HasExited == false)
+                try
                 {
-                    var cmdTvTest = new CtrlCmdUtil();
-                    cmdTvTest.SetPipeSetting("Global\\" + processType + "_Ctrl_BonConnect_" + process.Id, processType + "_Ctrl_BonPipe_" + process.Id);
-                    cmdTvTest.SetConnectTimeOut(1000);
-                    cmdTvTest.SendViewAppClose();
+                    if (process.HasExited == false)
+                    {
+                        var cmdTvTest = new CtrlCmdUtil();
+                        cmdTvTest.SetPipeSetting("Global\\" + processType + "_Ctrl_BonConnect_" + process.Id, processType + "_Ctrl_BonPipe_" + process.Id);
+                        cmdTvTest.SetConnectTimeOut(1000);
+                        cmdTvTest.SendViewAppClose();
+                    }
                 }
-                process.Dispose();
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Trace.WriteLine(ex);
+                }
+                finally
+                {
+                    process.Dispose();
+                    process = null;
+                }
             }
-            process = null;
             if (Settings.Instance.NwTvMode == true)
             {
-                CommonManager.CreateSrvCtrl().SendNwTVClose();
+                try
+                {
+                    CommonManager.CreateSrvCtrl().SendNwTVClose();
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Trace.WriteLine(ex);
+                }
             }
         }
 

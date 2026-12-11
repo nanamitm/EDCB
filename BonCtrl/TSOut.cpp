@@ -219,18 +219,18 @@ void CTSOut::AddTSBuff(BYTE* data, DWORD dataSize)
 					}
 				}else{
 					this->serviceFilter.FilterPacket(this->decodeBuff, data + i, packet);
-					if( this->parseEpgPostProcess == false ){
-						if( packet.PID < BON_SELECTIVE_PID ){
+					if( packet.PID < BON_SELECTIVE_PID ){
+						if( this->parseEpgPostProcess == false ){
 							ParseEpgPacket(data + i, packet);
-						}else{
-							lock_recursive_mutex lock2(this->epgUtilLock);
-							if( this->logoAdditionalNeededPids ){
-								for( const WORD* pid = this->logoAdditionalNeededPids; *pid; pid++ ){
-									if( *pid == packet.PID ){
-										//ロゴ取得に必要
-										this->epgUtil.AddTSPacket(data + i, 188);
-										break;
-									}
+						}
+					}else{
+						lock_recursive_mutex lock2(this->epgUtilLock);
+						if( this->logoAdditionalNeededPids ){
+							for( const WORD* pid = this->logoAdditionalNeededPids; *pid; pid++ ){
+								if( *pid == packet.PID ){
+									//ロゴ取得に必要
+									this->epgUtil.AddTSPacket(data + i, 188);
+									break;
 								}
 							}
 						}
@@ -279,7 +279,7 @@ void CTSOut::AddTSBuff(BYTE* data, DWORD dataSize)
 	
 	//デコード済みのデータを解析させる
 	if( this->parseEpgPostProcess ){
-		for( DWORD i=0; i<decodeSize; i+=188 ){
+		for( DWORD i=0; i+188<=decodeSize; i+=188 ){
 			CTSPacketUtil packet;
 			if( packet.Set188TS(decodeData + i, 188) && packet.PID < BON_SELECTIVE_PID ){
 				ParseEpgPacket(decodeData + i, packet);

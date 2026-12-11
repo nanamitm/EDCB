@@ -213,9 +213,20 @@ namespace EpgTimer
                             }
                             using (NetworkStream stream = client.GetStream())
                             {
-                                stream.Write(bHead, 0, bHead.Length);
                                 int readSize;
-                                IAsyncResult ar = stream.BeginRead(bHead, 0, 8, null, null);
+                                IAsyncResult ar;
+                                try
+                                {
+                                    stream.Write(bHead, 0, bHead.Length);
+                                    ar = stream.BeginRead(bHead, 0, 8, null, null);
+                                }
+                                catch (Exception ex)
+                                {
+                                    System.Diagnostics.Trace.WriteLine(ex);
+                                    //少し待つ
+                                    if (stopEvent.WaitOne(5000)) break;
+                                    continue;
+                                }
                                 using (ar.AsyncWaitHandle)
                                 {
                                     if (WaitHandle.WaitAny(new WaitHandle[] { stopEvent, ar.AsyncWaitHandle }) != 1)

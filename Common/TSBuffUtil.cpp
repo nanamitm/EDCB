@@ -18,6 +18,7 @@ void CTSBuffUtil::Clear()
 
 	this->lastPID = 0xFFFF;
 	this->lastCounter = 0xFF;
+	this->duplicateFlag = false;
 }
 
 bool CTSBuffUtil::CheckCounter(const CTSPacketUtil* tsPacket)
@@ -77,12 +78,12 @@ bool CTSBuffUtil::CheckCounter(const CTSPacketUtil* tsPacket)
 					}
 				}
 			}
-			if( this->lastCounter+1 != tsPacket->continuity_counter ){
-				if( this->lastCounter != 0x0F && tsPacket->continuity_counter != 0x00 ){
-					//カウンターが飛んだので不連続
-					return false;
-				}
+			if( ((this->lastCounter + 1) & 0x0F) != tsPacket->continuity_counter ){
+				//カウンターが飛んだので不連続
+				this->duplicateFlag = false;
+				return false;
 			}
+			this->duplicateFlag = false;
 		}
 	}
 	return true;

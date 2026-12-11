@@ -88,7 +88,7 @@ BOOL WINAPI ConvertRecName3(
 	DWORD* recNamesize
 	)
 {
-	if( recNamesize == nullptr ){
+	if( info == nullptr || recNamesize == nullptr ){
 		return FALSE;
 	}
 	wstring buff;
@@ -135,6 +135,9 @@ BOOL WINAPI ConvertRecName2(
 	DWORD* recNamesize
 	)
 {
+	if( info == nullptr ){
+		return FALSE;
+	}
 	PLUGIN_RESERVE_INFO infoEx;
 	std::copy((const BYTE*)info, (const BYTE*)info + offsetof(PLUGIN_RESERVE_INFO, tunerID) + sizeof(infoEx.tunerID), (BYTE*)&infoEx);
 	infoEx.reserveID = 0;

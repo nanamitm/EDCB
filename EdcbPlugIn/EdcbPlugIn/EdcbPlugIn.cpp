@@ -520,7 +520,12 @@ LRESULT CEdcbPlugIn::WndProc_(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam
 				if (GetU32Tick() - m_epgCapBackStartTick > max<DWORD>(m_epgCapBackStartWaitSec, 15) * 1000) {
 					WORD onid;
 					WORD tsid;
-					if (m_chChangeID != CH_CHANGE_OK || !m_epgUtil.GetTSID(&onid, &tsid)) {
+					DWORD chChangeID;
+					{
+						lock_recursive_mutex lock(m_streamLock);
+						chChangeID = m_chChangeID;
+					}
+					if (chChangeID != CH_CHANGE_OK || !m_epgUtil.GetTSID(&onid, &tsid)) {
 						m_epgCapBack = false;
 					}
 					else if (GetU32Tick() - m_epgCapBackStartTick > m_epgCapTimeout * 60000 + max<DWORD>(m_epgCapBackStartWaitSec, 15) * 1000) {
@@ -611,10 +616,15 @@ LRESULT CEdcbPlugIn::WndProc_(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam
 		return 0;
 	case WM_UPDATE_STATUS_CODE:
 		{
+			DWORD chChangeID;
+			{
+				lock_recursive_mutex lock(m_streamLock);
+				chChangeID = m_chChangeID;
+			}
 			DWORD status = m_statusInfo.bonDriver.empty() ? VIEW_APP_ST_ERR_BON :
 			               !IsNotRecording() ? VIEW_APP_ST_REC :
 			               !m_epgCapChList.empty() ? VIEW_APP_ST_GET_EPG :
-			               m_chChangeID == CH_CHANGE_ERR ? VIEW_APP_ST_ERR_CH_CHG : VIEW_APP_ST_NORMAL;
+			               chChangeID == CH_CHANGE_ERR ? VIEW_APP_ST_ERR_CH_CHG : VIEW_APP_ST_NORMAL;
 			lock_recursive_mutex lock(m_statusLock);
 			m_statusInfo.status = status;
 		}

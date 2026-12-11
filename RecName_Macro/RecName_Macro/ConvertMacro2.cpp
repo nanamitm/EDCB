@@ -120,12 +120,16 @@ BOOL CConvertMacro2::ExpandMacro(wstring var, const PLUGIN_RESERVE_INFO* info, w
 	else if( var == L"FreeCAFlag" )	Format(ret, L"%d", epgInfo ? epgInfo->freeCAFlag : -1);
 	else if( var == L"Title2" ){
 		ret = info->eventName;
-		while( ret.find(L"[") != wstring::npos && ret.find(L"]") != wstring::npos ){
-			wstring strSep1;
-			wstring strSep2;
-			Separate(ret, L"[", ret, strSep1);
-			Separate(strSep1, L"]", strSep2, strSep1);
-			ret += strSep1;
+		for(;;){
+			size_t pos1 = ret.find(L'[');
+			if( pos1 == wstring::npos ){
+				break;
+			}
+			size_t pos2 = ret.find(L']', pos1);
+			if( pos2 == wstring::npos ){
+				break;
+			}
+			ret.erase(pos1, pos2 - pos1 + 1);
 		}
 	}else if( var == L"Genre" ){
 		if( epgInfo != nullptr && epgInfo->contentInfo != nullptr && epgInfo->contentInfo->listSize > 0 ){
