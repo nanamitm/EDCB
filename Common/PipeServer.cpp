@@ -397,7 +397,18 @@ void CPipeServer::ServerThread(CPipeServer* pSys)
 
 					CCmdStream res;
 					pSys->cmdProc(cmd, res);
-					if( send(sock, res.GetStream(), res.GetStreamSize(), 0) != (int)res.GetStreamSize() ){
+					DWORD sent = 0;
+					while( sent < res.GetStreamSize() ){
+						int m = (int)send(sock, res.GetStream() + sent, res.GetStreamSize() - sent, 0);
+						if( m < 0 && errno == EINTR ){
+							continue;
+						}
+						if( m <= 0 ){
+							break;
+						}
+						sent += m;
+					}
+					if( sent != res.GetStreamSize() ){
 						break;
 					}
 #ifdef EDCB_REPLY_TO_OLD_CTRL_CMD
