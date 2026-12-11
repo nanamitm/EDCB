@@ -35,6 +35,9 @@ BOOL CWriteMain::Start(
 	)
 {
 	Stop();
+	if( fileName == nullptr ){
+		return FALSE;
+	}
 
 	this->savePath = fileName;
 	this->targetSID = 0;

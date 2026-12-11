@@ -9,6 +9,7 @@
 #include <fcntl.h>
 #include <poll.h>
 #include <signal.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 extern char** environ;
@@ -59,6 +60,9 @@ BOOL CWriteMain::Start(
 	)
 {
 	Stop();
+	if( fileName == nullptr ){
+		return FALSE;
+	}
 
 	this->savePath = fileName;
 	AddDebugLogFormat(L"★CWriteMain::Start CreateFile:%ls", this->savePath.c_str());
@@ -157,7 +161,7 @@ BOOL CWriteMain::Write(
 	DWORD* writeSize
 	)
 {
-	if( this->file == nullptr || data == nullptr || size == 0 ){
+	if( this->file == nullptr || data == nullptr || size == 0 || writeSize == nullptr ){
 		return FALSE;
 	}
 	*writeSize = 0;
@@ -347,20 +351,27 @@ void CWriteMain::TeeThread(CWriteMain* sys)
 		pid_t pid = fork();
 		if( pid == 0 ){
 			close(fd[1]);
-			if( fd[0] != STDIN_FILENO ){
-				dup2(fd[0], STDIN_FILENO);
-				close(fd[0]);
+			pid_t gpid = fork();
+			if( gpid == 0 ){
+				if( fd[0] != STDIN_FILENO ){
+					dup2(fd[0], STDIN_FILENO);
+					close(fd[0]);
+				}
+				//シグナルマスクを初期化
+				sigset_t sset;
+				sigemptyset(&sset);
+				if( pthread_sigmask(SIG_SETMASK, &sset, nullptr) == 0 && chdir(execDir.c_str()) == 0 ){
+					execve("/bin/sh", argv, envp.data());
+				}
+				//親の終了処理を実行しないよう_exit()で抜ける
+				_exit(EXIT_FAILURE);
 			}
-			//シグナルマスクを初期化
-			sigset_t sset;
-			sigemptyset(&sset);
-			if( pthread_sigmask(SIG_SETMASK, &sset, nullptr) == 0 && chdir(execDir.c_str()) == 0 ){
-				execve("/bin/sh", argv, envp.data());
-			}
-			//親の終了処理を実行しないよう_exit()で抜ける
-			_exit(EXIT_FAILURE);
+			_exit(gpid == -1 ? EXIT_FAILURE : EXIT_SUCCESS);
 		}
 		close(fd[0]);
+		if( pid != -1 ){
+			while( waitpid(pid, nullptr, 0) < 0 && errno == EINTR );
+		}
 		if( pid != -1 && fcntl(fd[1], F_SETFL, O_NONBLOCK) != -1 ){
 			for(;;){
 				LONGLONG readablePos;
