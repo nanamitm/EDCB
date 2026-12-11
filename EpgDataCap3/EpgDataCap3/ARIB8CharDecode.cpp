@@ -761,6 +761,11 @@ BOOL CARIB8CharDecode::ESC( const BYTE* pbSrc, DWORD dwSrcSize, DWORD* pdwReadSi
 			}else{
 				//2バイトGセット
 				switch(pbSrc[1]){
+					case 0x28:
+						m_G0.iMF = pbSrc[2];
+						m_G0.iMode = MF_MODE_G;
+						m_G0.iByte = 2;
+						break;
 					case 0x29:
 						m_G1.iMF = pbSrc[2];
 						m_G1.iMode = MF_MODE_G;
