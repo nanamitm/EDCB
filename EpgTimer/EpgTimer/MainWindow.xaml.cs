@@ -49,7 +49,16 @@ namespace EpgTimer
             mutexName = (CommonManager.Instance.NWMode ? "" : "2") +
                         (appName.StartsWith("EpgTimer", StringComparison.OrdinalIgnoreCase) ? appName.Substring(8).ToUpperInvariant() : "");
             mutex = new Mutex(false, "Global\\EpgTimer_Bon" + mutexName);
-            if (!mutex.WaitOne(0, false))
+            bool hasMutex = false;
+            try
+            {
+                hasMutex = mutex.WaitOne(0, false);
+            }
+            catch (AbandonedMutexException)
+            {
+                hasMutex = true;
+            }
+            if (!hasMutex)
             {
                 mutex.Close();
                 Environment.Exit(0);
@@ -578,51 +587,64 @@ namespace EpgTimer
             }
             else
             {
-                loadLogoTimer.Stop();
-                reserveView.SaveSize();
-                recInfoView.SaveSize();
-                autoAddView.SaveSize();
-                if (Visibility == Visibility.Visible)
+                try
                 {
-                    Rect r = WindowState == WindowState.Normal ? new Rect(Left, Top, Width, Height) : RestoreBounds;
-                    Settings.Instance.MainWndLeft = Math.Max(r.Left, -50);
-                    Settings.Instance.MainWndTop = Math.Max(r.Top, 0);
-                    Settings.Instance.MainWndWidth = Math.Max(r.Width, 51);
-                    Settings.Instance.MainWndHeight = Math.Max(r.Height, 1);
-                }
-                Settings.SaveToXmlFile();
-
-                if (CommonManager.Instance.NWMode == false)
-                {
-                    var cmd = CommonManager.CreateSrvCtrl();
-                    cmd.SetConnectTimeOut(3000);
-                    using (var process = Process.GetCurrentProcess())
+                    if (loadLogoTimer != null) loadLogoTimer.Stop();
+                    if (reserveView != null) reserveView.SaveSize();
+                    if (recInfoView != null) recInfoView.SaveSize();
+                    if (autoAddView != null) autoAddView.SaveSize();
+                    if (Visibility == Visibility.Visible)
                     {
-                        cmd.SendUnRegistGUI((uint)process.Id);
+                        Rect r = WindowState == WindowState.Normal ? new Rect(Left, Top, Width, Height) : RestoreBounds;
+                        Settings.Instance.MainWndLeft = Math.Max(r.Left, -50);
+                        Settings.Instance.MainWndTop = Math.Max(r.Top, 0);
+                        Settings.Instance.MainWndWidth = Math.Max(r.Width, 51);
+                        Settings.Instance.MainWndHeight = Math.Max(r.Height, 1);
                     }
-                    //オリジナルのmutex名をもつEpgTimerか
-                    if (mutexName == "2")
+                    Settings.SaveToXmlFile();
+
+                    if (CommonManager.Instance.NWMode == false)
                     {
-                        //実際にEpgTimerSrvを終了するかどうかは(現在は)EpgTimerSrvの判断で決まる
-                        //このフラグはEpgTimerと原作のサービスモードのEpgTimerSrvを混用するなど特殊な状況を想定したもの
-                        if (Settings.Instance.NoSendClose == 0)
+                        var cmd = CommonManager.CreateSrvCtrl();
+                        cmd.SetConnectTimeOut(3000);
+                        using (var process = Process.GetCurrentProcess())
                         {
-                            cmd.SendClose();
+                            cmd.SendUnRegistGUI((uint)process.Id);
+                        }
+                        //オリジナルのmutex名をもつEpgTimerか
+                        if (mutexName == "2")
+                        {
+                            //実際にEpgTimerSrvを終了するかどうかは(現在は)EpgTimerSrvの判断で決まる
+                            //このフラグはEpgTimerと原作のサービスモードのEpgTimerSrvを混用するなど特殊な状況を想定したもの
+                            if (Settings.Instance.NoSendClose == 0)
+                            {
+                                cmd.SendClose();
+                            }
                         }
                     }
-                    pipeServer.Dispose();
-                }
-                else
-                {
-                    if (CommonManager.Instance.NWConnectedIP != null && Settings.Instance.NWWaitPort != 0)
+                    else
                     {
-                        CommonManager.CreateSrvCtrl().SendUnRegistTCP(Settings.Instance.NWWaitPort);
+                        if (CommonManager.Instance.NWConnectedIP != null && Settings.Instance.NWWaitPort != 0)
+                        {
+                            CommonManager.CreateSrvCtrl().SendUnRegistTCP(Settings.Instance.NWWaitPort);
+                        }
                     }
-                    nwConnect.Dispose();
                 }
-                mutex.ReleaseMutex();
-                mutex.Close();
-                taskTray.Dispose();
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Trace.WriteLine(ex);
+                }
+                finally
+                {
+                    if (pipeServer != null) pipeServer.Dispose();
+                    if (nwConnect != null) nwConnect.Dispose();
+                    if (mutex != null)
+                    {
+                        try { mutex.ReleaseMutex(); } catch { }
+                        mutex.Close();
+                    }
+                    if (taskTray != null) taskTray.Dispose();
+                }
             }
         }
 
