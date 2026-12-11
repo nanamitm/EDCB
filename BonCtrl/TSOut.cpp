@@ -279,7 +279,7 @@ void CTSOut::AddTSBuff(BYTE* data, DWORD dataSize)
 	
 	//デコード済みのデータを解析させる
 	if( this->parseEpgPostProcess ){
-		for( DWORD i=0; i<decodeSize; i+=188 ){
+		for( DWORD i=0; i+188<=decodeSize; i+=188 ){
 			CTSPacketUtil packet;
 			if( packet.Set188TS(decodeData + i, 188) && packet.PID < BON_SELECTIVE_PID ){
 				ParseEpgPacket(decodeData + i, packet);
