@@ -78,13 +78,17 @@ void CCreatePMTPacket::CreatePMT()
 	this->createPSI.insert(this->createPSI.end(), data.begin(), data.begin() + readSize + program_info_length);
 
 	//ECMあるかだけチェック
+	DWORD programInfoEnd = readSize + program_info_length;
 	WORD infoRead = 0;
 	while(infoRead+1 < program_info_length){
 		BYTE descriptor_tag = data[readSize];
 		BYTE descriptor_length = data[readSize+1];
 		readSize+=2;
+		if( infoRead + 2 + descriptor_length > program_info_length ){
+			break;
+		}
 
-		if( descriptor_tag == 0x09 && descriptor_length >= 4 && infoRead+2+3 < program_info_length){
+		if( descriptor_tag == 0x09 && descriptor_length >= 4 ){
 			//CA
 			WORD CA_PID = ((WORD)data[readSize+2]&0x1F)<<8 | (WORD)data[readSize+3];
 			if (CA_PID != 0x1fff) {
@@ -95,6 +99,7 @@ void CCreatePMTPacket::CreatePMT()
 
 		infoRead+= 2+descriptor_length;
 	}
+	readSize = programInfoEnd;
 
 	bool findVHighQ = false;
 	bool findAHighQ = false;
