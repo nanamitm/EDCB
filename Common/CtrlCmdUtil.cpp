@@ -13,13 +13,20 @@ DWORD FloatToDWORD(float f)
 	if( isnan(f) ){
 		return 0x7FC00000;
 	}
-	int ex;
-	if( !isfinite(f) || (ex = (int)(logl(fabsf(f)) / logl(2) + 127)) > 254 ){
-		return f < 0 ? 0xFF800000 : 0x7F800000;
-	}
-	if( ex < 1 ){
+	if( f == 0 ){
 		return 0;
 	}
+	if( !isfinite(f) ){
+		return f < 0 ? 0xFF800000 : 0x7F800000;
+	}
+	long double lg = logl(fabsf(f)) / logl(2) + 127;
+	if( lg > 254 ){
+		return f < 0 ? 0xFF800000 : 0x7F800000;
+	}
+	if( lg < 1 ){
+		return 0;
+	}
+	int ex = (int)lg;
 	int frac = (int)((fabsf(f) * powl(2, 127 - ex) - 1) * 0x800000);
 	return (f < 0 ? 0x80000000 : 0) | ex << 23 | min(max(frac, 0), 0x7FFFFF);
 }
@@ -171,11 +178,13 @@ bool ReadVALUE( WORD ver, const BYTE** buff, const BYTE* buffEnd, wstring* val, 
 		WORD w = rb[0] | rb[1] << 8;
 		rb += 2;
 #if WCHAR_MAX > 0xFFFF
-		if( 0xD800 <= w && w < 0xDC00 && rb < buffEnd - 1 && (rb[0] || rb[1]) ){
+		if( 0xD800 <= w && w < 0xDC00 && rb < buffEnd - 1 ){
 			WORD x = rb[0] | rb[1] << 8;
-			rb += 2;
-			val->push_back(0x10000 + (w - 0xD800) * 0x400 + (x - 0xDC00));
-			continue;
+			if( 0xDC00 <= x && x < 0xE000 ){
+				rb += 2;
+				val->push_back(0x10000 + (w - 0xD800) * 0x400 + (x - 0xDC00));
+				continue;
+			}
 		}
 #endif
 		val->push_back(w);
