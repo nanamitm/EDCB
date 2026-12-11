@@ -100,8 +100,8 @@ namespace EpgTimer
         {
             var info = new RecFileSetInfo();
             info.RecFolder = textBox_recFolder.Text == "" ? "!Default" : textBox_recFolder.Text;
-            info.WritePlugIn = (string)comboBox_writePlugIn.SelectedItem;
-            info.RecNamePlugIn = (string)comboBox_recNamePlugIn.SelectedItem;
+            info.WritePlugIn = (string)comboBox_writePlugIn.SelectedItem ?? "";
+            info.RecNamePlugIn = (string)comboBox_recNamePlugIn.SelectedItem ?? "";
             if (info.RecNamePlugIn == "なし")
             {
                 info.RecNamePlugIn = "";

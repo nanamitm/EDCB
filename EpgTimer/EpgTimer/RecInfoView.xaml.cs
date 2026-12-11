@@ -362,7 +362,7 @@ namespace EpgTimer
                         return;
                     }
                 }
-                popup_error.DataContext = "録画フォルダ" + (folderPath.Length > 0 ? " \"" + folderPath + "\" " : "") + "が存在しません";
+                popup_error.DataContext = "録画フォルダ" + (string.IsNullOrEmpty(folderPath) == false ? " \"" + folderPath + "\" " : "") + "が存在しません";
                 popup_error.PlacementTarget = sender as Button ?? listView_recinfo.ItemContainerGenerator.ContainerFromItem(item) as UIElement ?? listView_recinfo;
                 popup_error.IsOpen = true;
             }
