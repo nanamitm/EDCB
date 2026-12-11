@@ -635,7 +635,11 @@ void CEpgDataCap_BonMin::CtrlCmdCallbackInvoked()
 			if( cmd.ReadVALUE(&val) ){
 				if( val.useSID ){
 					int index = ReloadServiceList(val.ONID, val.TSID, val.SID);
-					if( index >= 0 && this->bonCtrl.SetCh(this->serviceList[index]) ){
+					if( index >= 0 &&
+					    this->serviceList[index].originalNetworkID == val.ONID &&
+					    this->serviceList[index].transportStreamID == val.TSID &&
+					    this->serviceList[index].serviceID == val.SID &&
+					    this->bonCtrl.SetCh(this->serviceList[index]) ){
 						lock_recursive_mutex lock(this->statusInfoLock);
 						this->statusInfo.originalNetworkID = this->serviceList[index].originalNetworkID;
 						this->statusInfo.transportStreamID = this->serviceList[index].transportStreamID;
