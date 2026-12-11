@@ -1074,6 +1074,9 @@ BOOL CDecodeUtil::GetServiceListActual(
 	this->serviceAdapterList.reset(new CServiceInfoAdapter[*serviceListSize]);
 
 
+	WORD actualONID = (WORD)this->sdtActualInfo.begin()->second.GetNumber(Desc::original_network_id);
+	WORD actualTSID = (WORD)this->sdtActualInfo.begin()->second.GetNumber(Desc::transport_stream_id);
+
 	wstring network_nameW;
 	wstring ts_nameW;
 	BYTE remote_control_key_id = 0;
@@ -1099,6 +1102,10 @@ BOOL CDecodeUtil::GetServiceListActual(
 			continue;
 		}
 		do{
+			if( (WORD)itr->second.GetNumber(Desc::original_network_id, lp) != actualONID ||
+			    (WORD)itr->second.GetNumber(Desc::transport_stream_id, lp) != actualTSID ){
+				continue;
+			}
 			Desc::CDescriptor::CLoopPointer lp2 = lp;
 			if( itr->second.EnterLoop(lp2) == false ){
 				continue;
