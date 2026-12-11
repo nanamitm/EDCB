@@ -49,10 +49,12 @@ namespace EpgTimer.TunerReserveViewCtrl
             toolTipOffTimer = new DispatcherTimer(DispatcherPriority.Normal);
             toolTipOffTimer.Tick += new EventHandler(toolTipOffTimer_Tick);
             toolTipOffTimer.Interval = TimeSpan.FromSeconds(15);
+            Unloaded += (s, e) => scrollViewer_MouseLeave(null, null);
         }
 
         public void ClearInfo()
         {
+            scrollViewer_MouseLeave(null, null);
             toolTipTimer.Stop();
             toolTipOffTimer.Stop();
             toolTip.IsOpen = false;
