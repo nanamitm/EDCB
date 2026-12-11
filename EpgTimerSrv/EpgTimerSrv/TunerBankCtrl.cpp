@@ -1250,10 +1250,14 @@ bool CTunerBankCtrl::OpenTuner(bool minWake, bool noView, bool nwUdp, bool nwTcp
 			DWORD pid;
 			if( ctrlCmd.SendGUIExecute(L'"' + strExecute + L'"' + strParam, &pid) == CMD_SUCCESS && pid ){
 				//ハンドル開く前に終了するかもしれない
-				this->hTunerProcess = OpenProcess(SYNCHRONIZE | PROCESS_TERMINATE | PROCESS_SET_INFORMATION, FALSE, pid);
-				if( this->hTunerProcess ){
-					this->tunerPid = pid;
-					SetPriorityClass(this->hTunerProcess, dwPriority);
+				HANDLE hProc = OpenProcess(SYNCHRONIZE | PROCESS_TERMINATE | PROCESS_SET_INFORMATION, FALSE, pid);
+				if( hProc ){
+					{
+						lock_recursive_mutex lock(this->watchContext.lock);
+						this->hTunerProcess = hProc;
+						this->tunerPid = pid;
+					}
+					SetPriorityClass(hProc, dwPriority);
 					break;
 				}
 			}
@@ -1267,6 +1271,7 @@ bool CTunerBankCtrl::OpenTuner(bool minWake, bool noView, bool nwUdp, bool nwTcp
 		strParam += L'\0';
 		if( CreateProcess(strExecute.c_str(), &strParam.front(), nullptr, nullptr, FALSE, dwPriority, nullptr, nullptr, &si, &pi) ){
 			CloseHandle(pi.hThread);
+			lock_recursive_mutex lock(this->watchContext.lock);
 			this->hTunerProcess = pi.hProcess;
 			this->tunerPid = pi.dwProcessId;
 		}
@@ -1293,6 +1298,7 @@ bool CTunerBankCtrl::OpenTuner(bool minWake, bool noView, bool nwUdp, bool nwTcp
 		//親の終了処理を実行しないよう_exit()で抜ける
 		_exit(EXIT_FAILURE);
 	}else if( pid != -1 ){
+		lock_recursive_mutex lock(this->watchContext.lock);
 		this->tunerPid = (DWORD)pid;
 	}
 #endif
@@ -1341,17 +1347,20 @@ bool CTunerBankCtrl::OpenTuner(bool minWake, bool noView, bool nwUdp, bool nwTcp
 				return true;
 			}
 		}
+		{
+			lock_recursive_mutex lock(this->watchContext.lock);
 #ifdef _WIN32
-		TerminateProcess(this->hTunerProcess, 0xFFFFFFFF);
-		CloseHandle(this->hTunerProcess);
+			TerminateProcess(this->hTunerProcess, 0xFFFFFFFF);
+			CloseHandle(this->hTunerProcess);
 #else
-		kill(this->tunerPid, 9);
-		//ゾンビの回収に1秒だけ使う
-		for( int timeout = 1000; timeout > 0 && waitpid(this->tunerPid, nullptr, WNOHANG) == 0; timeout -= 10 ){
-			SleepForMsec(10);
-		}
+			kill(this->tunerPid, 9);
+			//ゾンビの回収に1秒だけ使う
+			for( int timeout = 1000; timeout > 0 && waitpid(this->tunerPid, nullptr, WNOHANG) == 0; timeout -= 10 ){
+				SleepForMsec(10);
+			}
 #endif
-		this->tunerPid = 0;
+			this->tunerPid = 0;
+		}
 		AddDebugLogFormat(L"CTunerBankCtrl::%ls: Terminated TunerID=0x%08x", L"OpenTuner()", this->tunerID);
 	}
 	return false;
@@ -1436,11 +1445,17 @@ bool CTunerBankCtrl::CloseOtherTuner()
 		if( ctrlCmd.PipeExists() ){
 			//万一のフリーズに対処するため一時的にこのバンクの管理下に置く
 #ifdef _WIN32
-			this->hTunerProcess = OpenProcess(SYNCHRONIZE | PROCESS_TERMINATE, FALSE, pidList[i]);
-			if( this->hTunerProcess )
+			HANDLE hProc = OpenProcess(SYNCHRONIZE | PROCESS_TERMINATE, FALSE, pidList[i]);
+			if( hProc )
 #endif
 			{
-				this->tunerPid = pidList[i];
+				{
+					lock_recursive_mutex lock(this->watchContext.lock);
+#ifdef _WIN32
+					this->hTunerProcess = hProc;
+#endif
+					this->tunerPid = pidList[i];
+				}
 				wstring bonDriver;
 				int id;
 				DWORD status;
@@ -1476,9 +1491,13 @@ bool CTunerBankCtrl::CloseOtherTuner()
 		CSendCtrlCmd ctrlCmd;
 		ctrlCmd.SetPipeSetting(CMD2_TVTEST_CTRL_PIPE, pidList[i]);
 		if( ctrlCmd.PipeExists() ){
-			this->hTunerProcess = OpenProcess(SYNCHRONIZE | PROCESS_TERMINATE, FALSE, pidList[i]);
-			if( this->hTunerProcess ){
-				this->tunerPid = pidList[i];
+			HANDLE hProc = OpenProcess(SYNCHRONIZE | PROCESS_TERMINATE, FALSE, pidList[i]);
+			if( hProc ){
+				{
+					lock_recursive_mutex lock(this->watchContext.lock);
+					this->hTunerProcess = hProc;
+					this->tunerPid = pidList[i];
+				}
 				wstring bonDriver;
 				if( ctrlCmd.SendViewGetBonDrivere(&bonDriver) == CMD_SUCCESS &&
 				    UtilComparePath(bonDriver.c_str(), this->bonFileName.c_str()) == 0 ){
