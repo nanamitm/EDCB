@@ -213,9 +213,20 @@ namespace EpgTimer
                             }
                             using (NetworkStream stream = client.GetStream())
                             {
-                                stream.Write(bHead, 0, bHead.Length);
                                 int readSize;
-                                IAsyncResult ar = stream.BeginRead(bHead, 0, 8, null, null);
+                                IAsyncResult ar;
+                                try
+                                {
+                                    stream.Write(bHead, 0, bHead.Length);
+                                    ar = stream.BeginRead(bHead, 0, 8, null, null);
+                                }
+                                catch (Exception ex)
+                                {
+                                    System.Diagnostics.Trace.WriteLine(ex);
+                                    //少し待つ
+                                    if (stopEvent.WaitOne(5000)) break;
+                                    continue;
+                                }
                                 using (ar.AsyncWaitHandle)
                                 {
                                     if (WaitHandle.WaitAny(new WaitHandle[] { stopEvent, ar.AsyncWaitHandle }) != 1)
@@ -236,7 +247,7 @@ namespace EpgTimer
                                         continue;
                                     }
                                 }
-                                bool failed = false;
+                                bool failed = true;
                                 try
                                 {
                                     if (readSize > 0 && ReadAll(stream, bHead, readSize, 8 - readSize) == 8 - readSize)
@@ -248,6 +259,7 @@ namespace EpgTimer
                                         {
                                             //通常の通知コマンドに変換
                                             targetCount = cmdProc((uint)CtrlCmd.CMD_TIMER_GUI_SRV_STATUS_NOTIFY2, cmdData).Item3;
+                                            failed = false;
                                         }
                                     }
                                 }

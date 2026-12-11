@@ -692,43 +692,58 @@ namespace EpgTimer
                         }
                     }
                 }
-                catch (System.Threading.WaitHandleCannotBeOpenedException)
+                catch (Exception ex) when (ex is System.Threading.WaitHandleCannotBeOpenedException || ex is UnauthorizedAccessException || ex is IOException)
                 {
                     return ErrCode.CMD_ERR_CONNECT;
                 }
                 // 接続
-                using (var pipe = new System.IO.Pipes.NamedPipeClientStream(pipeName))
+                try
                 {
-                    pipe.Connect(0);
-                    // 送信
-                    var head = new byte[8];
-                    BitConverter.GetBytes((uint)param).CopyTo(head, 0);
-                    BitConverter.GetBytes((uint)(send == null ? 0 : send.Length)).CopyTo(head, 4);
-                    pipe.Write(head, 0, 8);
-                    if (send != null && send.Length != 0)
+                    using (var pipe = new System.IO.Pipes.NamedPipeClientStream(pipeName))
                     {
-                        send.Close();
-                        byte[] data = send.ToArray();
-                        pipe.Write(data, 0, data.Length);
+                        pipe.Connect(0);
+                        // 送信
+                        var head = new byte[8];
+                        BitConverter.GetBytes((uint)param).CopyTo(head, 0);
+                        BitConverter.GetBytes((uint)(send == null ? 0 : send.Length)).CopyTo(head, 4);
+                        pipe.Write(head, 0, 8);
+                        if (send != null && send.Length != 0)
+                        {
+                            send.Close();
+                            byte[] data = send.ToArray();
+                            pipe.Write(data, 0, data.Length);
+                        }
+                        // 受信
+                        if (ReadAll(pipe, head, 0, 8) != 8)
+                        {
+                            return ErrCode.CMD_ERR_DISCONNECT;
+                        }
+                        uint resParam = BitConverter.ToUInt32(head, 0);
+                        uint resSize = BitConverter.ToUInt32(head, 4);
+                        if (resSize > maxResponseDataSize)
+                        {
+                            return ErrCode.CMD_ERR;
+                        }
+                        var resData = new byte[resSize];
+                        if (ReadAll(pipe, resData, 0, resData.Length) != resData.Length)
+                        {
+                            return ErrCode.CMD_ERR_DISCONNECT;
+                        }
+                        res = new MemoryStream(resData, false);
+                        return Enum.IsDefined(typeof(ErrCode), resParam) ? (ErrCode)resParam : ErrCode.CMD_ERR;
                     }
-                    // 受信
-                    if (ReadAll(pipe, head, 0, 8) != 8)
-                    {
-                        return ErrCode.CMD_ERR_DISCONNECT;
-                    }
-                    uint resParam = BitConverter.ToUInt32(head, 0);
-                    uint resSize = BitConverter.ToUInt32(head, 4);
-                    if (resSize > maxResponseDataSize)
-                    {
-                        return ErrCode.CMD_ERR;
-                    }
-                    var resData = new byte[resSize];
-                    if (ReadAll(pipe, resData, 0, resData.Length) != resData.Length)
-                    {
-                        return ErrCode.CMD_ERR_DISCONNECT;
-                    }
-                    res = new MemoryStream(resData, false);
-                    return Enum.IsDefined(typeof(ErrCode), resParam) ? (ErrCode)resParam : ErrCode.CMD_ERR;
+                }
+                catch (TimeoutException)
+                {
+                    return ErrCode.CMD_ERR_TIMEOUT;
+                }
+                catch (IOException)
+                {
+                    return ErrCode.CMD_ERR_DISCONNECT;
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    return ErrCode.CMD_ERR_CONNECT;
                 }
             }
         }
