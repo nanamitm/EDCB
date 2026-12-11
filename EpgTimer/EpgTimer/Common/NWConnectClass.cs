@@ -247,7 +247,7 @@ namespace EpgTimer
                                         continue;
                                     }
                                 }
-                                bool failed = true;
+                                bool failed = false;
                                 try
                                 {
                                     if (readSize > 0 && ReadAll(stream, bHead, readSize, 8 - readSize) == 8 - readSize)
@@ -259,7 +259,6 @@ namespace EpgTimer
                                         {
                                             //通常の通知コマンドに変換
                                             targetCount = cmdProc((uint)CtrlCmd.CMD_TIMER_GUI_SRV_STATUS_NOTIFY2, cmdData).Item3;
-                                            failed = false;
                                         }
                                     }
                                 }
