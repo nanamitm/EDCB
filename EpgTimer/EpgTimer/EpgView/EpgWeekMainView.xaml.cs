@@ -887,7 +887,12 @@ namespace EpgTimer
                         {
                             chkDay = new DateTime(info.StartTime.Year, info.StartTime.Month, info.StartTime.Day, 0, 0, 0);
                         }
-                        viewItem.LeftPos = setViewInfo.EpgSetting.ServiceWidth * Math.Max(dayList.BinarySearch(chkDay), 0);
+                        int dayIndex = dayList.BinarySearch(chkDay);
+                        if (dayIndex < 0)
+                        {
+                            continue;
+                        }
+                        viewItem.LeftPos = setViewInfo.EpgSetting.ServiceWidth * dayIndex;
 
                         reserveList.Add(viewItem);
                     }
