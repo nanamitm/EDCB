@@ -100,7 +100,8 @@ int main(int argc, char **argv)
 		}
 	}
 
-	if (!UtilCreateGlobalMutex(EPG_TIMER_BON_SRV_MUTEX)) {
+	util_unique_handle srvMutex = UtilCreateGlobalMutex(EPG_TIMER_BON_SRV_MUTEX);
+	if (!srvMutex) {
 		fputws(L"Error: Close the EpgTimerSrv process.\n", stdout);
 		return 1;
 	}
