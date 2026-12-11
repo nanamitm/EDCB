@@ -150,7 +150,12 @@ bool TestAcl(struct sockaddr* addr, wstring acl)
 			return false;
 		}
 		wstring m;
-		int mm = Separate(val, L"/", val, m) ? (int)wcstol(m.c_str(), nullptr, 10) : addr->sa_family == AF_INET6 ? 128 : 32;
+		int mm = addr->sa_family == AF_INET6 ? 128 : 32;
+		if( Separate(val, L"/", val, m) ){
+			wchar_t* endp = nullptr;
+			long parsed = (!m.empty() && L'0' <= m[0] && m[0] <= L'9') ? wcstol(m.c_str(), &endp, 10) : -1;
+			mm = (endp && *endp == L'\0' && parsed >= 0 && parsed <= 128) ? (int)parsed : -1;
+		}
 		if( val.empty() || mm < 0 || mm > (addr->sa_family == AF_INET6 ? 128 : 32) ){
 			//書式エラー
 			return false;
