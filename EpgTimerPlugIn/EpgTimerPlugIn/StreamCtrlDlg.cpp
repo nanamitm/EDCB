@@ -298,22 +298,22 @@ LRESULT CALLBACK CStreamCtrlDlg::DlgProc(HWND hDlgWnd, UINT msg, WPARAM wp, LPAR
 
 							LONGLONG filePos = SendDlgItemMessage( hDlgWnd, IDC_SLIDER_SEEK, TBM_GETPOS, 0, 0);
 
-							NWPLAY_POS_CMD item;
+							NWPLAY_POS_CMD item = {};
 							item.ctrlID = sys->ctrlID;
-							sys->cmd.SendNwPlayGetPos(&item);
-
-							if( item.totalPos<10000 ){
-								SendDlgItemMessage( hDlgWnd, IDC_SLIDER_SEEK, TBM_SETRANGEMAX, FALSE, (DWORD)item.totalPos );
-								item.currentPos = filePos;
-								//SendDlgItemMessage( hDlgWnd, IDC_SLIDER_SEEK, TBM_SETPOS, TRUE, (DWORD)item.currentPos );
-							}else{
-								SendDlgItemMessage( hDlgWnd, IDC_SLIDER_SEEK, TBM_SETRANGEMAX, FALSE, 10000 );
-								double pos1 = ((double)item.totalPos)/10000;
-								filePos = (LONGLONG)(filePos*pos1);
-								item.currentPos = filePos;
-								//SendDlgItemMessage( hDlgWnd, IDC_SLIDER_SEEK, TBM_SETPOS, TRUE, (DWORD)filePos );
+							if( sys->cmd.SendNwPlayGetPos(&item) == CMD_SUCCESS ){
+								if( item.totalPos<10000 ){
+									SendDlgItemMessage( hDlgWnd, IDC_SLIDER_SEEK, TBM_SETRANGEMAX, FALSE, (DWORD)item.totalPos );
+									item.currentPos = filePos;
+									//SendDlgItemMessage( hDlgWnd, IDC_SLIDER_SEEK, TBM_SETPOS, TRUE, (DWORD)item.currentPos );
+								}else{
+									SendDlgItemMessage( hDlgWnd, IDC_SLIDER_SEEK, TBM_SETRANGEMAX, FALSE, 10000 );
+									double pos1 = ((double)item.totalPos)/10000;
+									filePos = (LONGLONG)(filePos*pos1);
+									item.currentPos = filePos;
+									//SendDlgItemMessage( hDlgWnd, IDC_SLIDER_SEEK, TBM_SETPOS, TRUE, (DWORD)filePos );
+								}
+								sys->cmd.SendNwPlaySetPos(&item);
 							}
-							sys->cmd.SendNwPlaySetPos(&item);
 							sys->cmd.SendNwPlayStart(sys->ctrlID);
 							SetTimer(hDlgWnd, 1000, 500, nullptr);
 							sys->thumbTracking = FALSE;
